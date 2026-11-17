@@ -68,8 +68,8 @@ module.exports = {
     ticketPing: process.env.TICKET_PING || '<@1530063998370975888>',
     ticketStaffRoleIds: parseIdList(process.env.TICKET_STAFF_ROLE_IDS, []),
     minecraft: {
-      host: process.env.SERVER_IP || 'astrality.xyz',
-      port: Number(process.env.SERVER_PORT) || 25566,
+      host: process.env.MC_HOST || 'mc.astrality.xyz',
+      port: Number(process.env.MC_PORT) || 25565,
     },
   },
 
@@ -93,8 +93,12 @@ module.exports = {
   },
 
   // Datos del servidor de Minecraft para /ip.
-  serverIp: process.env.SERVER_IP || 'astrality.xyz',
-  serverPort: process.env.SERVER_PORT || '25566',
+  // Ojo: el hosting (Pterodactyl) define SERVER_IP y SERVER_PORT con la IP del
+  // propio bot, por eso aqui se usan MC_HOST y MC_PORT.
+  serverIp: process.env.MC_HOST || 'mc.astrality.xyz',
+  serverPort: process.env.MC_PORT || '25565',
+  // Puerto que se muestra en /ip (vacio = no se muestra, basta con la direccion).
+  publicPort: process.env.MC_PUBLIC_PORT || '',
   serverVersion: process.env.SERVER_VERSION || '1.20.x - 1.21.x (Java y Bedrock)',
 
   // Paleta de Astrality (lila/rosa). Los mensajes nuevos usan src/ui/theme.js;
@@ -109,7 +113,7 @@ module.exports = {
   brand: {
     name: 'Astrality Network',
     // Direccion que se muestra a los jugadores (estado en vivo, bienvenida, /ip).
-    address: process.env.SERVER_ADDRESS || process.env.SERVER_IP || 'mc.astrality.xyz',
+    address: process.env.SERVER_ADDRESS || 'mc.astrality.xyz',
     // Enlaces opcionales: si los defines aparecen como botones.
     website: process.env.WEBSITE_URL || '',
     store: process.env.STORE_URL || '',

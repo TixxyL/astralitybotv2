@@ -12,7 +12,7 @@ module.exports = {
       })
       .separator()
       .text(`**Dirección**\n\`\`\`${config.brand.address}\`\`\`` + ui.fields([
-        ['Puerto', `\`${config.serverPort}\``],
+        ['Puerto', config.publicPort ? `\`${config.publicPort}\`` : null],
         ['Puerto Bedrock', config.minecraft.bedrockPort ? `\`${config.minecraft.bedrockPort}\`` : null],
         ['Versión', config.serverVersion],
       ]))
