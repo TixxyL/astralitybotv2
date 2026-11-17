@@ -97,15 +97,102 @@ module.exports = {
   serverPort: process.env.SERVER_PORT || '25566',
   serverVersion: process.env.SERVER_VERSION || '1.20.x - 1.21.x (Java y Bedrock)',
 
-  // Paleta de embeds - un solo lugar para mantener el look consistente.
+  // Paleta de Astrality (lila/rosa). Los mensajes nuevos usan src/ui/theme.js;
+  // estos valores se mantienen para el codigo que aun los lea.
   colors: {
-    primary: 0x8b5cf6,
-    success: 0x57f287,
-    danger: 0xed4245,
-    warning: 0xfee75c,
+    primary: 0xc3a6ff,
+    success: 0x7cf0a8,
+    danger: 0xff6b81,
+    warning: 0xffd37a,
   },
 
   brand: {
     name: 'Astrality Network',
+    // Direccion que se muestra a los jugadores (estado en vivo, bienvenida, /ip).
+    address: process.env.SERVER_ADDRESS || process.env.SERVER_IP || 'mc.astrality.xyz',
+    // Enlaces opcionales: si los defines aparecen como botones.
+    website: process.env.WEBSITE_URL || '',
+    store: process.env.STORE_URL || '',
+    discordInvite: process.env.DISCORD_INVITE_URL || '',
+  },
+
+  // Tipos de ticket. Cada uno abre un formulario distinto y va a su propia
+  // categoria (se crea sola si no existe). Maximo 5 preguntas por tipo.
+  tickets: {
+    types: [
+      {
+        id: 'general',
+        label: 'Soporte general',
+        emoji: '💬',
+        description: 'Dudas y ayuda general',
+        category: 'TICKETS · SOPORTE',
+        questions: [
+          { id: 'nick', label: 'Tu nick de Minecraft', style: 'short', required: false, max: 32 },
+          { id: 'detalle', label: '¿En qué te podemos ayudar?', style: 'paragraph', required: true, max: 1000 },
+        ],
+      },
+      {
+        id: 'tecnico',
+        label: 'Soporte técnico',
+        emoji: '🛠️',
+        description: 'Errores, bugs o problemas para entrar',
+        category: 'TICKETS · SOPORTE',
+        questions: [
+          { id: 'nick', label: 'Tu nick de Minecraft', style: 'short', required: true, max: 32 },
+          { id: 'plataforma', label: '¿Java o Bedrock? ¿Qué versión?', style: 'short', required: true, max: 60 },
+          { id: 'detalle', label: 'Describe el problema', style: 'paragraph', required: true, max: 1000 },
+        ],
+      },
+      {
+        id: 'tienda',
+        label: 'Tienda y compras',
+        emoji: '💳',
+        description: 'Pagos, rangos o paquetes que no llegaron',
+        category: 'TICKETS · TIENDA',
+        questions: [
+          { id: 'nick', label: 'Nick con el que compraste', style: 'short', required: true, max: 32 },
+          { id: 'transaccion', label: 'ID de transacción (si lo tienes)', style: 'short', required: false, max: 100 },
+          { id: 'detalle', label: '¿Qué pasó con tu compra?', style: 'paragraph', required: true, max: 1000 },
+        ],
+      },
+      {
+        id: 'reporte',
+        label: 'Reportar jugador',
+        emoji: '🚨',
+        description: 'Hacks, abusos o mal comportamiento',
+        category: 'TICKETS · REPORTES',
+        questions: [
+          { id: 'reportado', label: 'Nick del jugador reportado', style: 'short', required: true, max: 32 },
+          { id: 'detalle', label: '¿Qué pasó?', style: 'paragraph', required: true, max: 1000 },
+          { id: 'pruebas', label: 'Pruebas (enlaces a video o imágenes)', style: 'paragraph', required: false, max: 500 },
+        ],
+      },
+      {
+        id: 'apelacion',
+        label: 'Apelar sanción',
+        emoji: '⚖️',
+        description: 'Baneos o muteos que crees injustos',
+        category: 'TICKETS · APELACIONES',
+        questions: [
+          { id: 'nick', label: 'Tu nick de Minecraft', style: 'short', required: true, max: 32 },
+          { id: 'sancion', label: '¿Qué sanción recibiste y cuándo?', style: 'short', required: true, max: 150 },
+          { id: 'detalle', label: '¿Por qué deberíamos retirarla?', style: 'paragraph', required: true, max: 1000 },
+        ],
+      },
+    ],
+    // Cierre automatico: si el staff respondio y el usuario no contesta en
+    // WARN horas se le avisa; si sigue sin contestar a las CLOSE horas, se cierra.
+    autoClose: {
+      enabled: process.env.TICKET_AUTOCLOSE !== 'false',
+      warnHours: Number(process.env.TICKET_INACTIVE_WARN_HOURS) || 24,
+      closeHours: Number(process.env.TICKET_INACTIVE_CLOSE_HOURS) || 48,
+    },
+  },
+
+  minecraft: {
+    // Cada cuanto se actualiza el mensaje de estado en vivo (minimo 30 s).
+    updateIntervalMs: Math.max(30000, Number(process.env.MC_STATUS_INTERVAL_MS) || 60000),
+    // Puerto Bedrock opcional para mostrarlo tambien en el estado.
+    bedrockPort: Number(process.env.BEDROCK_PORT) || null,
   },
 };

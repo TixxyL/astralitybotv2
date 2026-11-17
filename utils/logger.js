@@ -1,14 +1,15 @@
-// Sistema central de logs: mensajes borrados/editados, acciones de
-// moderación y entradas/salidas de miembros. Todo se publica como embeds
-// consistentes en config.logChannelId.
+// Registros del servidor: mensajes borrados/editados, acciones de
+// moderacion y entradas/salidas. Se publican como tarjetas en el canal de logs.
 const fs = require('fs');
-const https = require('https');
 const path = require('path');
-const { EmbedBuilder } = require('discord.js');
+const { AttachmentBuilder } = require('discord.js');
 const config = require('../config');
 const { getGuildSettings, addModerationLog } = require('./database');
+const ui = require('../src/ui/components');
+const { colors } = require('../src/ui/theme');
 
 const ATTACHMENTS_DIR = path.join(__dirname, '..', 'data', 'deleted-attachments');
+const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 
 function getLogChannel(guild) {
   if (!guild) return null;
@@ -16,171 +17,133 @@ function getLogChannel(guild) {
   return guild.channels.cache.get(settings.logChannelId) || null;
 }
 
-function downloadFile(url, filePath) {
-  return new Promise((resolve, reject) => {
-    const file = fs.createWriteStream(filePath);
-    https
-      .get(url, (response) => {
-        response.pipe(file);
-        file.on('finish', () => {
-          file.close();
-          resolve(filePath);
-        });
-      })
-      .on('error', (err) => {
-        fs.unlink(filePath, () => {});
-        reject(err);
-      });
-  });
+async function downloadFile(url, filePath) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const buffer = Buffer.from(await response.arrayBuffer());
+  fs.writeFileSync(filePath, buffer);
+  return buffer.length;
 }
 
-async function logMessageDelete(message, client) {
+function avatarOf(user) {
+  return user?.displayAvatarURL?.({ size: 64, extension: 'png' });
+}
+
+async function send(guild, payload, label) {
+  const channel = getLogChannel(guild);
+  if (!channel) return;
+  await channel.send(payload).catch((error) => console.error(`[LOG] ${label}:`, error.message));
+}
+
+async function logMessageDelete(message) {
   if (!message.guild || !message.author || message.author.bot) return;
-  const logChannel = getLogChannel(message.guild);
-  if (!logChannel) return;
+  if (!getLogChannel(message.guild)) return;
 
   const files = [];
-  const savedImages = [];
+  const gallery = [];
+  const otherFiles = [];
   fs.mkdirSync(ATTACHMENTS_DIR, { recursive: true });
-
-  if (message.attachments.size > 0) {
-    for (const attachment of message.attachments.values()) {
-      if (attachment.contentType && attachment.contentType.startsWith('image/')) {
-        try {
-          const ext = attachment.name.split('.').pop();
-          const fileName = `${message.id}_${attachment.id}.${ext}`;
-          const filePath = path.join(ATTACHMENTS_DIR, fileName);
-          await downloadFile(attachment.url, filePath);
-          savedImages.push(fileName);
-        } catch (err) {
-          console.error('[LOG ERROR] No se pudo descargar la imagen adjunta:', err);
+  for (const attachment of message.attachments.values()) {
+    if (attachment.contentType?.startsWith('image/')) {
+      try {
+        const extension = (attachment.name.split('.').pop() || 'png').replace(/[^a-z0-9]/gi, '').slice(0, 5) || 'png';
+        const fileName = `${message.id}_${attachment.id}.${extension}`;
+        const filePath = path.join(ATTACHMENTS_DIR, fileName);
+        const size = await downloadFile(attachment.url, filePath);
+        if (size <= MAX_UPLOAD_BYTES && files.length < 4) {
+          files.push(new AttachmentBuilder(filePath, { name: fileName }));
+          gallery.push({ url: `attachment://${fileName}`, description: attachment.name });
+        } else {
+          otherFiles.push(`${attachment.name} (guardado como \`${fileName}\`)`);
         }
-      } else {
-        files.push(attachment.url);
+      } catch (error) {
+        console.error('[LOG] No se pudo guardar una imagen borrada:', error.message);
+        otherFiles.push(attachment.name);
       }
+    } else {
+      otherFiles.push(`[${attachment.name}](${attachment.url})`);
     }
   }
 
-  const embed = new EmbedBuilder()
-    .setColor(config.colors.danger)
-    .setAuthor({ name: `${message.author.tag} (${message.author.id})`, iconURL: message.author.displayAvatarURL() })
-    .setDescription(
-      `🗑️ **Mensaje eliminado** en ${message.channel}\n\n` +
-        `**Contenido:**\n${message.content ? message.content.slice(0, 1800) : '*Sin contenido de texto*'}` +
-        (savedImages.length ? `\n\n**🖼️ Imágenes guardadas:** ${savedImages.map((f) => `\`${f}\``).join(', ')}` : '') +
-        (files.length ? `\n\n**📎 Otros adjuntos:**\n${files.join('\n')}` : '')
+  const built = ui.card(colors.danger)
+    .section(
+      `### 🗑️ Mensaje eliminado\n${message.author} (\`${message.author.id}\`) en ${message.channel}`,
+      { thumbnail: avatarOf(message.author) },
     )
-    .setFooter({ text: `ID del mensaje: ${message.id}` })
-    .setTimestamp();
-
-  await logChannel.send({ embeds: [embed] }).catch((err) => console.error('[LOG ERROR] messageDelete:', err));
+    .text(`**Contenido:**\n${message.content ? ui.truncate(message.content, 1800) : '*Sin texto*'}`);
+  if (gallery.length) built.gallery(gallery);
+  if (otherFiles.length) built.text(`**Adjuntos:**\n${otherFiles.join('\n')}`);
+  built.footer(`ID del mensaje: ${message.id} · ${ui.ts(Date.now(), 'f')}`);
+  await send(message.guild, ui.message(built, { files }), 'messageDelete');
 }
 
-async function logMessageEdit(oldMessage, newMessage, client) {
+async function logMessageEdit(oldMessage, newMessage) {
   if (!oldMessage.guild || !oldMessage.author || oldMessage.author.bot) return;
   if (oldMessage.content === newMessage.content) return;
-  const logChannel = getLogChannel(oldMessage.guild);
-  if (!logChannel) return;
-
-  const embed = new EmbedBuilder()
-    .setColor(config.colors.warning)
-    .setAuthor({ name: `${oldMessage.author.tag} (${oldMessage.author.id})`, iconURL: oldMessage.author.displayAvatarURL() })
-    .setDescription(`✏️ **Mensaje editado** en ${oldMessage.channel} — [Ir al mensaje](${newMessage.url})`)
-    .addFields(
-      { name: 'Antes', value: oldMessage.content ? oldMessage.content.slice(0, 1000) : '*Sin contenido*' },
-      { name: 'Después', value: newMessage.content ? newMessage.content.slice(0, 1000) : '*Sin contenido*' }
+  if (!getLogChannel(oldMessage.guild)) return;
+  const built = ui.card(colors.warning)
+    .section(
+      `### ✏️ Mensaje editado\n${oldMessage.author} (\`${oldMessage.author.id}\`) en ${oldMessage.channel} · [ir al mensaje](${newMessage.url})`,
+      { thumbnail: avatarOf(oldMessage.author) },
     )
-    .setFooter({ text: `ID del mensaje: ${oldMessage.id}` })
-    .setTimestamp();
-
-  await logChannel.send({ embeds: [embed] }).catch((err) => console.error('[LOG ERROR] messageUpdate:', err));
+    .text(`**Antes:**\n${oldMessage.content ? ui.truncate(oldMessage.content, 1000) : '*Sin contenido (no estaba en caché)*'}`)
+    .text(`**Después:**\n${newMessage.content ? ui.truncate(newMessage.content, 1000) : '*Sin contenido*'}`)
+    .footer(`ID del mensaje: ${oldMessage.id} · ${ui.ts(Date.now(), 'f')}`);
+  await send(oldMessage.guild, ui.message(built), 'messageUpdate');
 }
 
 const ACTION_LABELS = {
-  ban: { emoji: '🔨', label: 'Baneo', color: config.colors.danger },
-  unban: { emoji: '🔓', label: 'Desbaneo', color: config.colors.success },
-  kick: { emoji: '👢', label: 'Expulsión', color: config.colors.danger },
-  timeout: { emoji: '🔇', label: 'Timeout', color: config.colors.warning },
-  untimeout: { emoji: '🔊', label: 'Timeout removido', color: config.colors.success },
-  warn: { emoji: '⚠️', label: 'Advertencia', color: config.colors.warning },
-  clearwarns: { emoji: '🧾', label: 'Advertencias limpiadas', color: config.colors.success },
-  clear: { emoji: '🧹', label: 'Limpieza de mensajes', color: config.colors.primary },
-  lock: { emoji: '🔒', label: 'Canal bloqueado', color: config.colors.warning },
-  unlock: { emoji: '🔓', label: 'Canal desbloqueado', color: config.colors.success },
-  slowmode: { emoji: '🐢', label: 'Modo lento', color: config.colors.warning },
-  shutdown: { emoji: '🛑', label: 'Apagado del bot', color: config.colors.danger },
+  ban: { emoji: '🔨', label: 'Baneo', color: colors.danger },
+  unban: { emoji: '🔓', label: 'Desbaneo', color: colors.success },
+  kick: { emoji: '👢', label: 'Expulsión', color: colors.danger },
+  timeout: { emoji: '🔇', label: 'Timeout', color: colors.warning },
+  untimeout: { emoji: '🔊', label: 'Timeout removido', color: colors.success },
+  warn: { emoji: '⚠️', label: 'Advertencia', color: colors.warning },
+  clearwarns: { emoji: '🧾', label: 'Advertencias limpiadas', color: colors.success },
+  clear: { emoji: '🧹', label: 'Limpieza de mensajes', color: colors.primary },
+  lock: { emoji: '🔒', label: 'Canal bloqueado', color: colors.warning },
+  unlock: { emoji: '🔓', label: 'Canal desbloqueado', color: colors.success },
+  slowmode: { emoji: '🐢', label: 'Modo lento', color: colors.warning },
+  shutdown: { emoji: '🛑', label: 'Apagado del bot', color: colors.danger },
 };
 
-async function logModAction({ guild, action, moderator, target, reason, extra }, client) {
-  addModerationLog({
-    guildId: guild.id,
-    action,
-    moderatorId: moderator.id,
-    targetId: target?.id,
-    reason,
-    extra,
-  });
-  const logChannel = getLogChannel(guild);
-  if (!logChannel) return;
-  const meta = ACTION_LABELS[action] || { emoji: '🛡️', label: action, color: config.colors.primary };
-
-  const embed = new EmbedBuilder()
-    .setColor(meta.color)
-    .setTitle(`${meta.emoji} ${meta.label}`)
-    .addFields({ name: 'Moderador', value: `<@${moderator.id}> (${moderator.tag || moderator.id})`, inline: true });
-
-  if (target) {
-    embed.addFields({ name: 'Usuario', value: `<@${target.id}> (${target.tag || target.id})`, inline: true });
-  }
-  if (reason) {
-    embed.addFields({ name: 'Razón', value: reason, inline: false });
-  }
-  if (extra) {
-    embed.addFields({ name: 'Detalles', value: extra, inline: false });
-  }
-  embed.setTimestamp();
-
-  await logChannel.send({ embeds: [embed] }).catch((err) => console.error('[LOG ERROR] modAction:', err));
+async function logModAction({ guild, action, moderator, target, reason, extra }) {
+  addModerationLog({ guildId: guild.id, action, moderatorId: moderator.id, targetId: target?.id, reason, extra });
+  if (!getLogChannel(guild)) return;
+  const meta = ACTION_LABELS[action] || { emoji: '🛡️', label: action, color: colors.primary };
+  const built = ui.card(meta.color).section(
+    `### ${meta.emoji} ${meta.label}\n${ui.fields([
+      ['Moderador', `<@${moderator.id}>`],
+      ['Usuario', target ? `<@${target.id}> (\`${target.id}\`)` : null],
+      ['Razón', reason],
+      ['Detalles', extra],
+    ])}`,
+    { thumbnail: target ? avatarOf(target) : avatarOf(moderator) },
+  ).footer(ui.ts(Date.now(), 'f'));
+  await send(guild, ui.message(built), 'modAction');
 }
 
 async function logMemberJoin(member, client, invite) {
-  const logChannel = getLogChannel(member.guild);
-  if (!logChannel) return;
+  if (!getLogChannel(member.guild)) return;
   const accountAgeDays = Math.floor((Date.now() - member.user.createdTimestamp) / 86400000);
-  const embed = new EmbedBuilder()
-    .setColor(config.colors.success)
-    .setAuthor({ name: `${member.user.tag} (${member.user.id})`, iconURL: member.user.displayAvatarURL() })
-    .setDescription(
-      `📥 **Miembro nuevo** — ${member}\n\n` +
-        `**Cuenta creada:** <t:${Math.floor(member.user.createdTimestamp / 1000)}:R> (hace ${accountAgeDays} días)\n` +
-        `**Miembros totales:** ${member.guild.memberCount}`
-    )
-    .setTimestamp();
-  if (accountAgeDays < 3) {
-    embed.addFields({ name: '⚠️ Cuenta reciente', value: 'Esta cuenta tiene menos de 3 días de antigüedad.' });
-  }
-  if (invite?.inviterId) {
-    embed.addFields({ name: 'Invitado por', value: `<@${invite.inviterId}>`, inline: true });
-    embed.addFields({ name: 'Invitaciones acumuladas', value: `${invite.total}`, inline: true });
-  }
-  await logChannel.send({ embeds: [embed] }).catch((err) => console.error('[LOG ERROR] memberJoin:', err));
+  const built = ui.card(colors.success).section(
+    `### 📥 Miembro nuevo\n${member} (\`${member.id}\`)\n${ui.fields([
+      ['Cuenta creada', `${ui.ts(member.user.createdTimestamp)} (hace ${accountAgeDays} días)`],
+      ['Miembros totales', String(member.guild.memberCount)],
+      ['Invitado por', invite?.inviterId ? `<@${invite.inviterId}> · ${invite.total} invitación(es)` : null],
+    ])}${accountAgeDays < 3 ? '\n⚠️ **Cuenta reciente:** tiene menos de 3 días.' : ''}`,
+    { thumbnail: avatarOf(member.user) },
+  ).footer(ui.ts(Date.now(), 'f'));
+  await send(member.guild, ui.message(built), 'memberJoin');
 }
 
-async function logMemberLeave(member, client) {
-  const logChannel = getLogChannel(member.guild);
-  if (!logChannel) return;
-  const embed = new EmbedBuilder()
-    .setColor(config.colors.danger)
-    .setAuthor({ name: `${member.user.tag} (${member.user.id})`, iconURL: member.user.displayAvatarURL() })
-    .setDescription(`📤 **Miembro salió** — ${member.user.tag}\n\n**Miembros totales:** ${member.guild.memberCount}`)
-    .setTimestamp();
-  await logChannel.send({ embeds: [embed] }).catch((err) => console.error('[LOG ERROR] memberLeave:', err));
+async function logMemberLeave(member) {
+  if (!getLogChannel(member.guild)) return;
+  const built = ui.card(colors.danger).section(
+    `### 📤 Miembro salió\n${member.user.username} (\`${member.id}\`)\n**Miembros totales:** ${member.guild.memberCount}`,
+    { thumbnail: avatarOf(member.user) },
+  ).footer(ui.ts(Date.now(), 'f'));
+  await send(member.guild, ui.message(built), 'memberLeave');
 }
 
-module.exports = {
-  logMessageDelete,
-  logMessageEdit,
-  logModAction,
-  logMemberJoin,
-  logMemberLeave,
-};
+module.exports = { logMessageDelete, logMessageEdit, logModAction, logMemberJoin, logMemberLeave };

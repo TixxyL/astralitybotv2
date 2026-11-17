@@ -1,21 +1,27 @@
 {
   "name": "astrality-bot-v2",
-  "version": "2.0.0",
-  "description": "Bot de Discord de Astrality Network: moderación (ban/kick/timeout/warns), logs, tickets y embeds modernos.",
+  "version": "3.0.0",
+  "description": "Bot de Discord de Astrality Network: tickets con formularios, estado de Minecraft en vivo, bienvenidas con imagen, sugerencias, sorteos, roles por botones y moderación, con el diseño nuevo de Discord.",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
     "deploy": "node deploy-commands.js",
     "web": "node web/server.js",
     "pm2:start": "pm2 start ecosystem.config.js",
-    "pm2:save": "pm2 save"
+    "pm2:save": "pm2 save",
+    "check": "node --check index.js"
   },
   "author": "",
   "license": "MIT",
   "dependencies": {
+    "@fontsource/outfit": "^5.3.0",
+    "@napi-rs/canvas": "^1.1.1",
     "better-sqlite3": "^13.0.3",
-    "discord.js": "^14.14.1",
+    "discord.js": "^14.28.1",
     "dotenv": "^16.4.5",
     "express": "^5.2.1"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

@@ -1,5 +1,5 @@
-// Registra los comandos slash (/) en Discord. Ejecutar con `node deploy-commands.js`
-// cada vez que agregues o cambies un comando.
+// Registra los comandos slash (/) en Discord a mano. Normalmente no hace falta:
+// el bot los registra solo al iniciar si cambiaron (src/core/commandSync.js).
 const fs = require('fs');
 const path = require('path');
 const { REST, Routes } = require('discord.js');
