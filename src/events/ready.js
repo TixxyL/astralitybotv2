@@ -9,6 +9,7 @@ const giveaways = require('../features/giveaways');
 const tickets = require('../features/tickets');
 const automod = require('../features/automod');
 const mcstats = require('../features/mcstats');
+const advent = require('../features/advent');
 
 let presenceIndex = 0;
 
@@ -40,5 +41,7 @@ module.exports = {
     scheduler.every('automod-limpieza', 60000, () => automod.sweep());
     mcstats.attach(client);
     scheduler.every('tops', 10 * 60000, () => mcstats.updateTopsMessages(), { runNow: true });
+    advent.attach(client);
+    scheduler.every('navidad', 60000, () => advent.tick(), { runNow: true });
   },
 };

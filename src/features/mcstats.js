@@ -166,6 +166,9 @@ function ingest(body) {
       db.setMeta('mc_tops', JSON.stringify(current));
     }
   }
+  if (body.adviento && typeof body.adviento === 'object') {
+    require('./advent').updateCount(body.adviento.dia, body.adviento.total);
+  }
   db.setMeta('mc_stats_last', Date.now());
   scheduleRefresh();
   return { ok: true, type, saved, topsUpdated };
