@@ -7,7 +7,7 @@ Bot de Discord de **Astrality Network** con el formato nuevo de mensajes de Disc
 | Área | Comandos | Qué incluye |
 |---|---|---|
 | Tickets | `/paneltickets`, `/ticket`, `/tickets`, `/ticketusuario`, `/ticketratings` | Panel con un botón por tipo, formulario propio por tipo, categorías separadas, reclamar, cerrar con motivo, transcripción HTML, reabrir/eliminar, calificación por DM y cierre automático por inactividad |
-| Minecraft | `/mcpanel`, `/mcstatus`, `/ip`, `/guiavincular` | Mensaje de estado en vivo que se edita solo (jugadores, récord del día, MOTD, IP) y contador de jugadores en el estado del bot |
+| Minecraft | `/mcpanel`, `/mcstatus`, `/ip`, `/guiavincular`, `/tops`, `/perfil` | Mensaje de estado en vivo que se edita solo (jugadores, récord del día, MOTD, IP), contador de jugadores en el estado del bot, tops del survival (dinero, kills, horas, clanes) que se actualizan solos y perfil de cada jugador |
 | Comunidad | `/bienvenida`, `/sugerir`, `/sugerencia`, `/sorteo`, `/roles`, `/invites`, `/inviteslist` | Bienvenida con tarjeta de imagen y rol automático, sugerencias con votos e hilo, sorteos persistentes, paneles de roles por botones, invitaciones |
 | Moderación | `/ban`, `/unban`, `/kick`, `/timeout`, `/untimeout`, `/warn`, `/warnings`, `/clearwarns`, `/history`, `/modlogs`, `/clear`, `/lock`, `/unlock`, `/slowmode` | Avisos por DM, registro en logs y AutoMod (palabras, enlaces, spam) |
 | Utilidad | `/help`, `/ask`, `/embed`, `/userinfo`, `/serverinfo`, `/avatar`, `/status` | Ayuda interactiva por categorías, IA (Gemini) y anuncios |
@@ -25,6 +25,7 @@ Después, desde Discord:
 - `/paneltickets` en el canal de soporte.
 - `/mcpanel publicar` en el canal de estado.
 - `/bienvenida canal` y `/bienvenida probar`.
+- `/tops clave` y `/tops publicar` para los tops del survival (en el servidor de Minecraft va el script `discord_stats.sk` y el archivo `plugins/Skript/statsbot.key` con la clave).
 
 Los tipos de ticket, sus preguntas y sus categorías se editan en `config.js` (`tickets.types`).
 

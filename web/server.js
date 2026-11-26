@@ -3,12 +3,13 @@ const express = require('express');
 const { PermissionsBitField, PermissionFlagsBits } = require('discord.js');
 const config = require('../config');
 const { getGuildSettings, saveGuildSettings } = require('../utils/database');
+const mcstats = require('../src/features/mcstats');
 
 const app = express();
 const port = Number(process.env.WEB_PORT) || 3000;
 const webToken = process.env.WEB_TOKEN;
 
-app.use(express.json());
+app.use(express.json({ limit: '512kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/terms', (request, response) => response.sendFile(path.join(__dirname, 'public', 'terms.html')));
@@ -49,6 +50,19 @@ function defaults() {
 }
 
 app.get('/api/health', (request, response) => response.json({ online: true, uptime: process.uptime() }));
+
+// Datos del survival (script discord_stats.sk). Usa su propia clave (/tops clave).
+app.post('/api/mc/stats', (request, response) => {
+  if (!mcstats.verifyKey(request.get('x-stats-key'))) {
+    return response.status(401).json({ error: 'No autorizado' });
+  }
+  try {
+    return response.json(mcstats.ingest(request.body));
+  } catch (error) {
+    console.error('[TOPS] Error al recibir datos:', error.message);
+    return response.status(500).json({ error: 'Error interno' });
+  }
+});
 
 app.get('/api/guild/:guildId/settings', authenticated, (request, response) => {
   response.json(getGuildSettings(request.params.guildId, defaults()));

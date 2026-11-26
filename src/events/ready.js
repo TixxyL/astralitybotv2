@@ -8,6 +8,7 @@ const minecraft = require('../features/minecraft');
 const giveaways = require('../features/giveaways');
 const tickets = require('../features/tickets');
 const automod = require('../features/automod');
+const mcstats = require('../features/mcstats');
 
 let presenceIndex = 0;
 
@@ -37,5 +38,7 @@ module.exports = {
     scheduler.every('sorteos', 15000, () => giveaways.processDue(client), { runNow: true });
     scheduler.every('tickets-inactivos', 10 * 60000, () => tickets.checkInactivity(client), { runNow: true });
     scheduler.every('automod-limpieza', 60000, () => automod.sweep());
+    mcstats.attach(client);
+    scheduler.every('tops', 10 * 60000, () => mcstats.updateTopsMessages(), { runNow: true });
   },
 };

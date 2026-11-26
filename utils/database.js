@@ -182,6 +182,16 @@ db.exec(`
     created_by TEXT NOT NULL,
     created_at TEXT NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS mc_players (
+    uuid TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    name_lower TEXT NOT NULL,
+    data TEXT NOT NULL DEFAULT '{}',
+    online INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_mc_players_name ON mc_players(name_lower);
 `);
 
 function migrateWarnings() {
@@ -647,6 +657,58 @@ function deleteRolePanel(id) {
   db.prepare('DELETE FROM role_panels WHERE id = ?').run(id);
 }
 
+// ---------- Estadisticas del servidor de Minecraft ----------
+function parseMcPlayer(row) {
+  if (!row) return null;
+  let data = {};
+  try { data = JSON.parse(row.data || '{}'); } catch { data = {}; }
+  return { uuid: row.uuid, name: row.name, online: Boolean(row.online), updatedAt: row.updated_at, data };
+}
+
+function upsertMcPlayer({ uuid, name, data, online }) {
+  db.prepare(`
+    INSERT INTO mc_players (uuid, name, name_lower, data, online, updated_at)
+    VALUES (@uuid, @name, @nameLower, @data, @online, @updatedAt)
+    ON CONFLICT(uuid) DO UPDATE SET
+      name = excluded.name, name_lower = excluded.name_lower, data = excluded.data,
+      online = excluded.online, updated_at = excluded.updated_at
+  `).run({
+    uuid, name, nameLower: name.toLowerCase(), data: JSON.stringify(data || {}),
+    online: online ? 1 : 0, updatedAt: new Date().toISOString(),
+  });
+}
+
+// Marca como conectados solo a los de la lista (sincronizacion completa).
+function setMcOnline(uuids) {
+  const list = [...new Set(uuids)];
+  const run = db.transaction(() => {
+    db.prepare('UPDATE mc_players SET online = 0 WHERE online = 1').run();
+    const mark = db.prepare('UPDATE mc_players SET online = 1 WHERE uuid = ?');
+    for (const uuid of list) mark.run(uuid);
+  });
+  run();
+}
+
+function setMcPlayerOffline(uuid) {
+  db.prepare('UPDATE mc_players SET online = 0 WHERE uuid = ?').run(uuid);
+}
+
+function getMcPlayerByName(name) {
+  return parseMcPlayer(db.prepare('SELECT * FROM mc_players WHERE name_lower = ? ORDER BY updated_at DESC LIMIT 1').get(String(name).toLowerCase()));
+}
+
+function searchMcPlayers(prefix, limit = 25) {
+  const like = `${String(prefix || '').toLowerCase().replace(/[%_\\]/g, '\\$&')}%`;
+  return db.prepare(`
+    SELECT name FROM mc_players WHERE name_lower LIKE ? ESCAPE '\\'
+    ORDER BY online DESC, updated_at DESC LIMIT ?
+  `).all(like, limit).map((row) => row.name);
+}
+
+function listMcPlayers() {
+  return db.prepare('SELECT * FROM mc_players').all().map(parseMcPlayer);
+}
+
 function closeDatabase() {
   if (db.open) db.close();
 }
@@ -709,5 +771,11 @@ module.exports = {
   recordInviteUse,
   getInviteCount,
   getInvitedMembers,
+  upsertMcPlayer,
+  setMcOnline,
+  setMcPlayerOffline,
+  getMcPlayerByName,
+  searchMcPlayers,
+  listMcPlayers,
   closeDatabase,
 };
