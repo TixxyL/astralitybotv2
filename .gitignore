@@ -6,3 +6,5 @@ data/*.sqlite-wal
 data/transcripciones/
 data/deleted-attachments/
 npm-debug.log*
+# Tarjetas de Navidad Astral (imagenes generadas, viven solo en el servidor)
+assets/navidad_tarjetas/

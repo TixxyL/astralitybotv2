@@ -2,6 +2,9 @@
 // a medianoche (hora de CDMX, GMT-6) la tarjeta del dia con el regalo en
 // spoiler. El survival (discord_stats.sk) manda cuantos jugadores ya lo
 // abrieron y el mensaje del dia se actualiza con ese numero.
+const fs = require('fs');
+const path = require('path');
+const { AttachmentBuilder } = require('discord.js');
 const config = require('../../config');
 const db = require('../../utils/database');
 const ui = require('../ui/components');
@@ -36,6 +39,14 @@ const GIFTS = [
   'El gran regalo: Alas navideñas + mascota Reno Navideño',
 ];
 const COMPLETE_GIFT = 'mascota Santa Claus dorado';
+// Imagen de cada dia (dia01.png ... dia24.png). Si falta, se publica sin imagen.
+const IMG_DIR = path.join(__dirname, '..', '..', 'assets', 'navidad_tarjetas');
+
+function dayImage(day) {
+  const name = `dia${String(day).padStart(2, '0')}.png`;
+  const file = path.join(IMG_DIR, name);
+  return fs.existsSync(file) ? { file, name: `navidad_${name}` } : null;
+}
 
 let client = null;
 let editTimer = null;
@@ -66,11 +77,14 @@ function getCount(day) {
   return Number.isFinite(value) && value > 0 ? value : 0;
 }
 
-function buildDayCard(day, { now = Date.now() } = {}) {
+function buildDayCard(day, { now = Date.now(), image = dayImage(day) } = {}) {
   const gift = GIFTS[day - 1] || 'Regalo sorpresa';
   const count = getCount(day);
   const built = ui.card(day === 24 ? colors.warning : colors.danger)
-    .text(`## 🎄 Navidad Astral · Día ${day}\n**Regalo de hoy:** ||${gift}||`)
+    .text(`## 🎄 Navidad Astral · Día ${day}\n**Regalo de hoy:** ||${gift}||`);
+  // la imagen tambien va en spoiler: se ve al darle clic
+  if (image) built.gallery([{ url: `attachment://${image.name}`, description: `Regalo del día ${day}`, spoiler: true }]);
+  built
     .text(`Ábrelo en el survival con \`/adviento\` antes de medianoche (hora de CDMX). Si no lo abres hoy, se pierde.${day === 24
       ? `\n⭐ Si abriste los **24** regalos, también te llevas la **${COMPLETE_GIFT}**.` : ''}`)
     .separator();
@@ -81,10 +95,13 @@ function buildDayCard(day, { now = Date.now() } = {}) {
   return built;
 }
 
-function messageFor(day, roleId) {
-  const card = buildDayCard(day);
-  if (!roleId) return ui.message(card);
-  return ui.message([ui.textDisplay(`<@&${roleId}>`), card], { allowedMentions: { roles: [roleId] } });
+// attach=false al editar: la imagen ya esta en el mensaje y no se vuelve a subir.
+function messageFor(day, roleId, { attach = true } = {}) {
+  const image = dayImage(day);
+  const card = buildDayCard(day, { image });
+  const files = attach && image ? [new AttachmentBuilder(image.file, { name: image.name })] : undefined;
+  if (!roleId) return ui.message(card, { files });
+  return ui.message([ui.textDisplay(`<@&${roleId}>`), card], { files, allowedMentions: { roles: [roleId] } });
 }
 
 function metaKey(guildId, day) {
@@ -134,7 +151,12 @@ async function refreshToday() {
     const channel = await guild.channels.fetch(ref.channelId).catch(() => null);
     if (!channel?.isTextBased()) continue;
     const cfg = getSettings(guild.id);
-    await channel.messages.edit(ref.messageId, messageFor(day, cfg?.roleId)).catch(() => {});
+    try {
+      await channel.messages.edit(ref.messageId, messageFor(day, cfg?.roleId, { attach: false }));
+    } catch {
+      // si Discord no acepta la imagen ya subida, se reemplaza por una nueva
+      await channel.messages.edit(ref.messageId, { ...messageFor(day, cfg?.roleId), attachments: [] }).catch(() => {});
+    }
   }
 }
 
@@ -154,6 +176,7 @@ function updateCount(day, total) {
 
 module.exports = {
   GIFTS,
+  dayImage,
   attach,
   currentDay,
   nextMidnight,

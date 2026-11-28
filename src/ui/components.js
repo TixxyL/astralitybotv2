@@ -84,6 +84,7 @@ class Card {
     for (const item of valid) {
       const media = new MediaGalleryItemBuilder().setURL(typeof item === 'string' ? item : item.url);
       if (item.description) media.setDescription(truncate(item.description, 1000));
+      if (item.spoiler) media.setSpoiler(true);
       gallery.addItems(media);
     }
     this.container.addMediaGalleryComponents(gallery);

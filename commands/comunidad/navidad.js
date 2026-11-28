@@ -1,4 +1,4 @@
-const { SlashCommandBuilder, PermissionFlagsBits, ChannelType } = require('discord.js');
+const { SlashCommandBuilder, PermissionFlagsBits, ChannelType, AttachmentBuilder } = require('discord.js');
 const { requirePermission } = require('../../utils/permissions');
 const advent = require('../../src/features/advent');
 const ui = require('../../src/ui/components');
@@ -38,7 +38,9 @@ module.exports = {
     if (sub === 'probar') {
       const day = interaction.options.getInteger('dia');
       const preview = ui.card(colors.neutral).text('-# Vista previa (solo tú la ves). Así saldrá en el canal:');
-      return interaction.reply(ui.message([preview, advent.buildDayCard(day)], { ephemeral: true }));
+      const image = advent.dayImage(day);
+      const files = image ? [new AttachmentBuilder(image.file, { name: image.name })] : undefined;
+      return interaction.reply(ui.message([preview, advent.buildDayCard(day, { image })], { ephemeral: true, files }));
     }
 
     if (sub === 'estado') {
