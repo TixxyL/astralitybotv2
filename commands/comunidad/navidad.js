@@ -27,7 +27,7 @@ module.exports = {
       const role = interaction.options.getRole('rol');
       advent.saveSettings(guildId, { channelId: channel.id, roleId: role?.id || null });
       const day = advent.currentDay();
-      let extra = 'Se publicará cada día a medianoche (hora de Sinaloa) del 1 al 24 de diciembre.';
+      let extra = 'Se publicará cada día a medianoche (hora de CDMX) del 1 al 24 de diciembre.';
       if (day) {
         const sent = await advent.postDay(interaction.guild, day).catch(() => null);
         if (sent) extra = `Ya publiqué el día ${day}. Los siguientes salen solos a medianoche.`;

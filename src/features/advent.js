@@ -1,5 +1,5 @@
 // Navidad Astral (calendario de adviento). Del 1 al 24 de diciembre publica
-// a medianoche (hora de Sinaloa, GMT-7) la tarjeta del dia con el regalo en
+// a medianoche (hora de CDMX, GMT-6) la tarjeta del dia con el regalo en
 // spoiler. El survival (discord_stats.sk) manda cuantos jugadores ya lo
 // abrieron y el mensaje del dia se actualiza con ese numero.
 const config = require('../../config');
@@ -8,7 +8,7 @@ const ui = require('../ui/components');
 const { colors } = require('../ui/theme');
 
 const YEAR = 2026;
-const OFFSET_HOURS = -7; // America/Mazatlan no tiene horario de verano
+const OFFSET_HOURS = -6; // America/Mexico_City ya no tiene horario de verano
 const GIFTS = [
   'Corona navideña (pieza 1 del set)',
   '1 millón',
@@ -71,7 +71,7 @@ function buildDayCard(day, { now = Date.now() } = {}) {
   const count = getCount(day);
   const built = ui.card(day === 24 ? colors.warning : colors.danger)
     .text(`## 🎄 Navidad Astral · Día ${day}\n**Regalo de hoy:** ||${gift}||`)
-    .text(`Ábrelo en el survival con \`/adviento\` antes de medianoche (hora de Sinaloa). Si no lo abres hoy, se pierde.${day === 24
+    .text(`Ábrelo en el survival con \`/adviento\` antes de medianoche (hora de CDMX). Si no lo abres hoy, se pierde.${day === 24
       ? `\n⭐ Si abriste los **24** regalos, también te llevas la **${COMPLETE_GIFT}**.` : ''}`)
     .separator();
   const parts = [count ? `🎁 ${count.toLocaleString('es-MX')} ${count === 1 ? 'jugador ya lo abrió' : 'jugadores ya lo abrieron'}` : '🎁 Sé de los primeros en abrirlo'];
